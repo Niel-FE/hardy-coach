@@ -1,0 +1,679 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  PlusIcon,
+  MagnifyingGlassIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  ChartBarIcon,
+} from '@heroicons/react/24/outline';
+import Modal from '@/components/Modal';
+import { getKPISubmissions, getAssignedTeams } from '@/data/mockData';
+import { KPISubmission } from '@/types/kpi';
+
+export default function KPIPage() {
+  const [activeTab, setActiveTab] = useState<'submissions' | 'templates'>('submissions');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'required' | 'team'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isCreateTemplateModalOpen, setIsCreateTemplateModalOpen] = useState(false);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [isApprovalModalOpen, setIsApprovalModalOpen] = useState(false);
+  const [selectedSubmission, setSelectedSubmission] = useState<KPISubmission | null>(null);
+  const [approvalAction, setApprovalAction] = useState<'approve' | 'reject'>('approve');
+
+  const teams = getAssignedTeams();
+  const allSubmissions = getKPISubmissions();
+
+  // 필터링
+  let filteredSubmissions = allSubmissions;
+
+  if (statusFilter !== 'all') {
+    filteredSubmissions = filteredSubmissions.filter(s => s.status === statusFilter);
+  }
+
+  if (typeFilter !== 'all') {
+    filteredSubmissions = filteredSubmissions.filter(s => s.type === typeFilter);
+  }
+
+  if (searchQuery) {
+    filteredSubmissions = filteredSubmissions.filter(s =>
+      s.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.kpiName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.teamKpiName?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }
+
+  const handleApproval = (submission: KPISubmission, action: 'approve' | 'reject') => {
+    setSelectedSubmission(submission);
+    setApprovalAction(action);
+    setIsApprovalModalOpen(true);
+  };
+
+  const handleSubmitApproval = () => {
+    console.log(`${approvalAction} KPI submission:`, selectedSubmission);
+    setIsApprovalModalOpen(false);
+  };
+
+  // Mock KPI Templates
+  const mockTemplates = [
+    { id: 1, name: '월 매출액', type: '필수KPI', targetValue: '100만원', unit: '원', assignedCount: 15 },
+    { id: 2, name: '고객 수', type: '필수KPI', targetValue: '20명', unit: '명', assignedCount: 15 },
+    { id: 3, name: 'SNS 팔로워', type: '필수KPI', targetValue: '200명', unit: '명', assignedCount: 15 },
+    { id: 4, name: '팀 협업 점수', type: '팀KPI', targetValue: '90점', unit: '점', assignedCount: 3 },
+  ];
+
+  return (
+    <div>
+      {/* Page Header */}
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">KPI 관리</h1>
+          <p className="text-gray-600 mt-2">KPI 템플릿을 생성하고 제출물을 검토하세요</p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="mb-6 border-b border-gray-200">
+        <nav className="-mb-px flex space-x-8">
+          <button
+            onClick={() => setActiveTab('submissions')}
+            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+              activeTab === 'submissions'
+                ? 'border-primary-600 text-primary-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            }`}
+          >
+            제출물 관리 ({allSubmissions.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('templates')}
+            className={`py-4 px-1 border-b-2 font-medium text-sm ${
+              activeTab === 'templates'
+                ? 'border-primary-600 text-primary-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            }`}
+          >
+            KPI 템플릿 ({mockTemplates.length})
+          </button>
+        </nav>
+      </div>
+
+      {/* Submissions Tab */}
+      {activeTab === 'submissions' && (
+        <div>
+          {/* Filter Bar */}
+          <div className="mb-6 bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+            <div className="flex flex-col md:flex-row gap-4">
+              {/* Search */}
+              <div className="flex-1 relative">
+                <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="학생 이름, KPI명 검색..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Type Filter */}
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as any)}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              >
+                <option value="all">전체 유형</option>
+                <option value="required">필수 KPI</option>
+                <option value="team">팀 KPI</option>
+              </select>
+
+              {/* Status Filter */}
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as any)}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              >
+                <option value="all">전체 상태</option>
+                <option value="pending">대기중</option>
+                <option value="approved">승인됨</option>
+                <option value="rejected">반려됨</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Submissions List */}
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">주차</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">학생</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">프로그램</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">KPI명</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">유형</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">제출값</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">목표값</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">달성률</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">상태</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {filteredSubmissions.map((submission) => {
+                    const achievementRate = Math.round((submission.actualValue / submission.targetValue) * 100);
+                    const kpiName = submission.type === 'required' ? submission.kpiName : submission.teamKpiName;
+
+                    return (
+                      <tr
+                        key={submission.id}
+                        onClick={() => {
+                          setSelectedSubmission(submission);
+                          setIsDetailModalOpen(true);
+                        }}
+                        className="hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className="text-sm font-medium text-primary-600">{submission.week}주차</span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div>
+                            <div className="text-sm font-medium text-gray-900">{submission.studentName}</div>
+                            <div className="text-sm text-gray-500">{submission.teamName}</div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">{submission.programName}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{kpiName}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                            submission.type === 'required' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
+                          }`}>
+                            {submission.type === 'required' ? '필수KPI' : '팀KPI'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {submission.actualValue.toLocaleString()}{submission.unit}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {submission.targetValue.toLocaleString()}{submission.unit}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 w-20 bg-gray-200 rounded-full h-2">
+                              <div
+                                className={`h-2 rounded-full ${
+                                  achievementRate >= 100 ? 'bg-green-600' :
+                                  achievementRate >= 70 ? 'bg-yellow-600' :
+                                  'bg-red-600'
+                                }`}
+                                style={{ width: `${Math.min(achievementRate, 100)}%` }}
+                              />
+                            </div>
+                            <span className="text-sm text-gray-700 w-12">{achievementRate}%</span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                            submission.status === 'approved' ? 'bg-green-100 text-green-700' :
+                            submission.status === 'rejected' ? 'bg-red-100 text-red-700' :
+                            'bg-yellow-100 text-yellow-700'
+                          }`}>
+                            {submission.status === 'approved' ? '승인됨' :
+                             submission.status === 'rejected' ? '반려됨' : '대기중'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {filteredSubmissions.length === 0 && (
+                <div className="text-center py-12">
+                  <ChartBarIcon className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                  <p className="text-gray-500">제출된 KPI가 없습니다.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Templates Tab */}
+      {activeTab === 'templates' && (
+        <div>
+          <div className="mb-6 flex justify-end">
+            <button
+              onClick={() => setIsCreateTemplateModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            >
+              <PlusIcon className="w-5 h-5" />
+              KPI 생성
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {mockTemplates.map((template) => (
+              <div key={template.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900">{template.name}</h3>
+                    <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${
+                      template.type === '필수KPI' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
+                    }`}>
+                      {template.type}
+                    </span>
+                  </div>
+                  <ChartBarIcon className="w-8 h-8 text-primary-600" />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">목표값</span>
+                    <span className="font-medium text-gray-900">{template.targetValue}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">단위</span>
+                    <span className="font-medium text-gray-900">{template.unit}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">할당 대상</span>
+                    <span className="font-medium text-gray-900">{template.assignedCount}명</span>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-gray-200 flex gap-2">
+                  <button className="flex-1 text-sm text-primary-600 hover:text-primary-700 font-medium py-2 border border-primary-600 rounded-lg hover:bg-primary-50 transition-colors">
+                    수정
+                  </button>
+                  <button className="flex-1 text-sm text-red-600 hover:text-red-700 font-medium py-2 border border-red-600 rounded-lg hover:bg-red-50 transition-colors">
+                    삭제
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Create Template Modal */}
+      <Modal
+        isOpen={isCreateTemplateModalOpen}
+        onClose={() => setIsCreateTemplateModalOpen(false)}
+        title="KPI 템플릿 생성"
+        size="lg"
+      >
+        <form className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">KPI 이름</label>
+            <input
+              type="text"
+              placeholder="예: 월 매출액"
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">KPI 유형</label>
+            <div className="space-y-2">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="kpi-type" value="required" defaultChecked className="text-primary-600" />
+                <span className="text-sm">필수 KPI (개인)</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="kpi-type" value="team" className="text-primary-600" />
+                <span className="text-sm">팀 KPI</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="kpi-type" value="optional" className="text-primary-600" />
+                <span className="text-sm">선택 KPI</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">설명</label>
+            <textarea
+              rows={3}
+              placeholder="KPI에 대한 설명을 입력하세요..."
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">목표값</label>
+              <input
+                type="number"
+                placeholder="100"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">측정 단위</label>
+              <input
+                type="text"
+                placeholder="원, 명, 점 등"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">제출 주기</label>
+            <select className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+              <option value="weekly">매주</option>
+              <option value="monthly">매월</option>
+              <option value="quarterly">분기별</option>
+              <option value="onetime">일회성</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">할당 대상</label>
+            <div className="space-y-2">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="target" value="all" defaultChecked className="text-primary-600" />
+                <span className="text-sm">전체 담당 학생</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="target" value="team" className="text-primary-600" />
+                <span className="text-sm">특정 팀 선택</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4">
+            <button
+              type="button"
+              onClick={() => setIsCreateTemplateModalOpen(false)}
+              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            >
+              생성
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Detail Modal */}
+      <Modal
+        isOpen={isDetailModalOpen}
+        onClose={() => setIsDetailModalOpen(false)}
+        title="KPI 제출물 상세"
+        size="lg"
+      >
+        {selectedSubmission && (
+          <div className="space-y-5">
+            {/* 기본 정보 */}
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <p className="text-sm text-gray-600">주차</p>
+                <p className="text-base font-semibold text-primary-600">{selectedSubmission.week}주차</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-600">학생</p>
+                <p className="text-base font-medium text-gray-900">{selectedSubmission.studentName}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-600">팀</p>
+                <p className="text-base font-medium text-gray-900">{selectedSubmission.teamName}</p>
+              </div>
+            </div>
+
+            {/* 프로그램 & KPI */}
+            <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-200">
+              <div>
+                <p className="text-sm text-gray-600">프로그램</p>
+                <p className="text-base font-medium text-gray-900">{selectedSubmission.programName}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-600">KPI 유형</p>
+                <span className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${
+                  selectedSubmission.type === 'required' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'
+                }`}>
+                  {selectedSubmission.type === 'required' ? '필수KPI' : '팀KPI'}
+                </span>
+              </div>
+            </div>
+
+            {/* KPI명 */}
+            <div>
+              <p className="text-sm text-gray-600">KPI명</p>
+              <p className="text-lg font-semibold text-gray-900">
+                {selectedSubmission.type === 'required' ? selectedSubmission.kpiName : selectedSubmission.teamKpiName}
+              </p>
+            </div>
+
+            {/* 달성 수치 */}
+            <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <p className="text-sm text-gray-600 mb-1">제출값</p>
+                  <p className="text-2xl font-bold text-blue-600">
+                    {selectedSubmission.actualValue.toLocaleString()}{selectedSubmission.unit}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600 mb-1">목표값</p>
+                  <p className="text-2xl font-bold text-gray-700">
+                    {selectedSubmission.targetValue.toLocaleString()}{selectedSubmission.unit}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm font-medium text-gray-700">달성률</p>
+                  <span className="text-xl font-bold text-gray-900">
+                    {Math.round((selectedSubmission.actualValue / selectedSubmission.targetValue) * 100)}%
+                  </span>
+                </div>
+                <div className="flex-1 bg-gray-200 rounded-full h-4">
+                  <div
+                    className={`h-4 rounded-full transition-all ${
+                      Math.round((selectedSubmission.actualValue / selectedSubmission.targetValue) * 100) >= 100 ? 'bg-green-600' :
+                      Math.round((selectedSubmission.actualValue / selectedSubmission.targetValue) * 100) >= 70 ? 'bg-yellow-600' :
+                      'bg-red-600'
+                    }`}
+                    style={{ width: `${Math.min(Math.round((selectedSubmission.actualValue / selectedSubmission.targetValue) * 100), 100)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 증빙 자료 */}
+            {selectedSubmission.evidence && (
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-2">증빙 내용</p>
+                <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                  <p className="text-sm text-gray-800 whitespace-pre-wrap">{selectedSubmission.evidence}</p>
+                </div>
+              </div>
+            )}
+
+            {/* 증빙 자료 URL */}
+            {selectedSubmission.evidenceUrl && (
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-2">증빙 파일/링크</p>
+                <a
+                  href={selectedSubmission.evidenceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-primary-300 text-primary-700 rounded-lg hover:bg-primary-50 transition-colors text-sm"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                  증빙 자료 보기
+                </a>
+              </div>
+            )}
+
+            {/* 학생 메모 */}
+            {selectedSubmission.note && (
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-2">학생 메모</p>
+                <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
+                  <p className="text-sm text-gray-800 whitespace-pre-wrap">{selectedSubmission.note}</p>
+                </div>
+              </div>
+            )}
+
+            {/* 코치 피드백 */}
+            {selectedSubmission.feedback && (
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-2">코치 피드백</p>
+                <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                  <p className="text-sm text-gray-800 whitespace-pre-wrap">{selectedSubmission.feedback}</p>
+                </div>
+              </div>
+            )}
+
+            {/* 제출 및 검토 정보 */}
+            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-200">
+              <div>
+                <p className="text-sm text-gray-600">제출일</p>
+                <p className="text-sm font-medium text-gray-900">
+                  {new Date(selectedSubmission.submitDate).toLocaleString('ko-KR', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
+                </p>
+              </div>
+              {selectedSubmission.reviewedAt && (
+                <div>
+                  <p className="text-sm text-gray-600">검토 완료일</p>
+                  <p className="text-sm font-medium text-gray-900">
+                    {new Date(selectedSubmission.reviewedAt).toLocaleString('ko-KR', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* 상태 */}
+            <div className="pt-2">
+              <p className="text-sm text-gray-600 mb-2">상태</p>
+              <span className={`inline-flex px-3 py-1.5 text-sm font-semibold rounded-full ${
+                selectedSubmission.status === 'approved' ? 'bg-green-100 text-green-700' :
+                selectedSubmission.status === 'rejected' ? 'bg-red-100 text-red-700' :
+                'bg-yellow-100 text-yellow-700'
+              }`}>
+                {selectedSubmission.status === 'approved' ? '✓ 승인됨' :
+                 selectedSubmission.status === 'rejected' ? '✕ 반려됨' : '⏳ 검토 대기중'}
+              </span>
+            </div>
+
+            {/* 액션 버튼 */}
+            <div className="flex gap-3 pt-6 border-t border-gray-200">
+              <button
+                onClick={() => setIsDetailModalOpen(false)}
+                className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+              >
+                닫기
+              </button>
+              {selectedSubmission.status === 'pending' && (
+                <>
+                  <button
+                    onClick={() => {
+                      handleApproval(selectedSubmission, 'reject');
+                      setIsDetailModalOpen(false);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
+                  >
+                    <XCircleIcon className="w-5 h-5" />
+                    반려
+                  </button>
+                  <button
+                    onClick(() => {
+                      handleApproval(selectedSubmission, 'approve');
+                      setIsDetailModalOpen(false);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
+                  >
+                    <CheckCircleIcon className="w-5 h-5" />
+                    승인
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Approval Modal */}
+      <Modal
+        isOpen={isApprovalModalOpen}
+        onClose={() => setIsApprovalModalOpen(false)}
+        title={approvalAction === 'approve' ? 'KPI 승인' : 'KPI 반려'}
+      >
+        {selectedSubmission && (
+          <div className="space-y-4">
+            <div className="p-4 bg-gray-50 rounded-lg">
+              <p className="text-sm text-gray-600">학생</p>
+              <p className="text-base font-medium text-gray-900">{selectedSubmission.studentName}</p>
+              <p className="text-sm text-gray-600 mt-2">KPI</p>
+              <p className="text-base font-medium text-gray-900">
+                {selectedSubmission.type === 'required' ? selectedSubmission.kpiName : selectedSubmission.teamKpiName}
+              </p>
+              <p className="text-sm text-gray-600 mt-2">제출값</p>
+              <p className="text-base font-medium text-gray-900">
+                {selectedSubmission.actualValue.toLocaleString()}{selectedSubmission.unit}
+                {' / '}
+                {selectedSubmission.targetValue.toLocaleString()}{selectedSubmission.unit}
+                {' ('}
+                {Math.round((selectedSubmission.actualValue / selectedSubmission.targetValue) * 100)}%
+                {')'}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">피드백 (필수)</label>
+              <textarea
+                rows={4}
+                placeholder={approvalAction === 'approve' ? '승인 사유 및 피드백을 입력하세요...' : '반려 사유 및 수정 사항을 입력하세요...'}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4">
+              <button
+                onClick={() => setIsApprovalModalOpen(false)}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                취소
+              </button>
+              <button
+                onClick={handleSubmitApproval}
+                className={`px-4 py-2 text-white rounded-lg transition-colors ${
+                  approvalAction === 'approve'
+                    ? 'bg-green-600 hover:bg-green-700'
+                    : 'bg-red-600 hover:bg-red-700'
+                }`}
+              >
+                {approvalAction === 'approve' ? '승인' : '반려'} 확정
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
